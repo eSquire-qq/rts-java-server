@@ -721,7 +721,15 @@ public class MatchSession {
 					.append(",\"y\":").append(b.getY()).append(",\"hp\":").append(b.getHp()).append(",\"maxHp\":")
 					.append(b.getMaxHp()).append('}');
 		}
-		
+					sb.append("{\"id\":").append(b.getId()).append(",\"owner\":").append(b.getOwnerPlayerId())
+					.append(",\"type\":\"").append(b.getBuildingType()).append("\"").append(",\"x\":").append(b.getX())
+					.append(",\"y\":").append(b.getY()).append(",\"hp\":").append(b.getHp()).append(",\"maxHp\":")
+					.append(b.getMaxHp()).append('}');
+		}
+		sb.append("]");   // ← додати цей рядок
+
+		// players
+		sb.append(",\"players\":[");
 		// players
 		sb.append(",\"players\":[");
 		first = true;
