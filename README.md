@@ -13,6 +13,7 @@ The server is the single source of truth. Clients only send commands; the server
 - **Command queue.** Player commands arrive on network threads, go into a `ConcurrentLinkedQueue` and are applied at the start of the next tick, so the simulation itself is single-threaded.
 - **Command validation.** Ownership checks (you can only command your own units and buildings), no friendly fire, resource and supply checks, coordinates clamped to the world bounds (−50…50).
 - **Lobbies.** Create a lobby (6-digit code), join by code, ready check, automatic match start when everyone is ready. Up to 2 players per lobby.
+- **Thread-safe lobby and match registries.** Every client has its own network thread; lobby and match operations are atomic, so concurrent joins can never overfill a lobby.
 - **Disconnect handling.** A player who leaves a lobby is removed from it. A disconnect during a match ends the match.
 - **Economy.** Gold and lumber, resource nodes that run out, passive income, a supply limit raised by houses.
 
@@ -127,6 +128,15 @@ To build a runnable jar:
 java -jar target/rtsserver-0.0.1-SNAPSHOT.jar
 ```
 
+## Tests
+
+```bash
+./mvnw test
+```
+
+- `LobbyManagerTest` – lobby flow (create, join, full lobby, ready check, match start, disconnects) and concurrency: 500 players creating lobbies at once, 20 players racing to join one 2-player lobby.
+- `MatchSessionTest` – runs a real match loop and checks the `state` messages: valid JSON, unit movement, ownership checks, world bounds, building and supply.
+
 For a quick manual test without the Unity client, connect with any TCP tool and type JSON lines:
 
 ```bash
@@ -151,8 +161,7 @@ src/main/java/com/artem/rtsserver/
 
 Work in progress / prototype. Planned:
 
-- thread-safe lobby and match registries (`ConcurrentHashMap`)
-- unit and integration tests for lobby flow and match simulation
+- end-to-end tests over a real TCP connection
 - structured logging (SLF4J) instead of `System.out`
 - JSON serialization through Jackson instead of manual string building
 - delta state updates instead of full snapshots every tick

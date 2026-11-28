@@ -1,38 +1,44 @@
 package com.artem.rtsserver.lobby;
 
-import java.util.HashMap;
-
 import java.util.Map;
-import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 import com.artem.rtsserver.match.MatchManager;
 import com.artem.rtsserver.match.MatchSession;
 import com.artem.rtsserver.net.server.ClientConnection;
 import org.springframework.stereotype.Component;
 
+/**
+ * Lobby registry: create / join / ready / disconnect.
+ * <p>
+ * Every client has its own network thread, so these methods run concurrently. Each public method
+ * reads and updates several structures (both maps and the lobby's player list), so they are
+ * synchronized to make every operation atomic. Lock order is always LobbyManager -> MatchManager.
+ */
 @Component
 public class LobbyManager {
 
-	private final Map<String, Lobby> lobbiesById = new HashMap<>();
-	private final Map<Integer, String> lobbyIdByPlayersId = new HashMap<>();
+	private final Map<String, Lobby> lobbiesById = new ConcurrentHashMap<>();
+	private final Map<Integer, String> lobbyIdByPlayersId = new ConcurrentHashMap<>();
 	private final MatchManager matchManager;
 
 	public LobbyManager(MatchManager matchManager) {
 		this.matchManager = matchManager;
 	}
 
-	public String createLobby(ClientConnection host) {
+	public synchronized String createLobby(ClientConnection host) {
 
 		int playerId = host.getPlayerId();
 		String lobbyID;
-		Random randomNumber = new Random();
+		ThreadLocalRandom randomNumber = ThreadLocalRandom.current();
 
 		if (lobbyIdByPlayersId.containsKey(playerId)) {
 			return null;
 		}
 
 		do {
-			int Id = randomNumber.nextInt(900000) + 10000;
+			int Id = randomNumber.nextInt(900000) + 100000;
 			lobbyID = String.valueOf(Id);
 		} while (lobbiesById.containsKey(lobbyID));
 
@@ -50,7 +56,7 @@ public class LobbyManager {
 		return lobbyID;
 	}
 
-	public boolean joinLobby(String lobbyId, ClientConnection player) {
+	public synchronized boolean joinLobby(String lobbyId, ClientConnection player) {
 
 		int playerId = player.getPlayerId();
 
@@ -75,7 +81,7 @@ public class LobbyManager {
 		return true;
 	}
 
-	public void setReady(int playerId, boolean ready) {
+	public synchronized void setReady(int playerId, boolean ready) {
 
 		Lobby lobby = getLobbyByPlayer(playerId);
 		if (lobby == null)
@@ -92,7 +98,7 @@ public class LobbyManager {
 
 	}
 
-	public void onDisconnection(int playerId) {
+	public synchronized void onDisconnection(int playerId) {
 
 		Lobby lobby = getLobbyByPlayer(playerId);
 
